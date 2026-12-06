@@ -1,0 +1,26 @@
+{
+  "rules": {
+    "rooms": {
+      "$room": {
+        ".read": true,
+        "meta": { ".write": true },
+        "state": { ".write": true },
+        "scores": { ".write": true },
+        "players": {
+          "$pid": {
+            ".write": true,
+            ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 20"
+          }
+        },
+        "answers": {
+          "$q": {
+            "$pid": {
+              ".write": "!data.exists()",
+              ".validate": "newData.child('c').isNumber() && newData.child('ms').isNumber()"
+            }
+          }
+        }
+      }
+    }
+  }
+}

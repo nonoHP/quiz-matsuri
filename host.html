@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>司会画面｜ゴールデン クイズ祭</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@500;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8F%86%3C/text%3E%3C/svg%3E">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+</head>
+<body class="host" data-phase="lobby">
+<div class="beams"></div>
+<div class="sparkles"></div>
+
+<header id="hud" class="hud"></header>
+<main id="stage" class="stage"></main>
+
+<nav class="controls">
+  <div class="ctl-left">
+    <label class="lobby-only">大会名 <input id="title" maxlength="24"></label>
+    <label class="lobby-only">制限時間
+      <select id="dur"><option value="10">10秒</option><option value="15">15秒</option><option value="20">20秒</option><option value="30">30秒</option></select>
+    </label>
+    <button id="mute" class="ghost" type="button">🔊 音あり</button>
+    <button id="reset" class="ghost" type="button">新しい大会</button>
+    <span id="demo" class="demo" hidden>お試しモード（Firebase 未設定）：<a id="demoOpen" target="_blank">参加者の画面を別タブで開く</a></span>
+  </div>
+  <button id="next" class="next" type="button">クイズ開始 ▶</button>
+</nav>
+
+<div id="startOverlay" class="overlay">
+  <div class="overlay-box">
+    <div class="logo big"><span class="logo-sub">全員参加！ 早押し5択</span><span class="logo-main">ゴールデン クイズ祭</span></div>
+    <button id="start" class="next" type="button">会場の準備OK！ スタート</button>
+    <p>音が出ます。大きな画面に映して、全画面（F11）にしてください。<br>進行は「次へ」ボタン か スペースキー。</p>
+  </div>
+</div>
+
+<script type="module" src="js/host.js"></script>
+</body>
+</html>
