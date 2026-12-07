@@ -469,3 +469,29 @@ body.offline .offline-bar { display: block; }
 }
 .fixed-note { font-size: 12px; opacity: .85; margin: 1vh 0 0; }
 .fixed-note b { color: var(--gold-l); }
+
+/* 成績の一覧（全員・正解数・合計タイム） */
+.score-list { list-style: none; margin: 0; padding: 0; width: min(1100px, 100%); display: flex; flex-direction: column; gap: 5px; }
+.score-list li {
+  display: grid; grid-template-columns: 2.6em minmax(0, 1fr) 4.2em 5.2em; align-items: center; gap: 8px;
+  font-weight: 900; font-size: 17px; padding: 6px 10px; border-radius: 10px;
+  background: linear-gradient(90deg, #1d5fe0, #0a2a80) padding-box, var(--frame) border-box; border: 2px solid transparent;
+  animation: slide-in .4s var(--d) both;
+}
+.score-list.fast li { grid-template-columns: 2.6em minmax(0, 1fr) 5.2em; }
+.score-list li.head { background: none; border: 0; font-size: 12px; opacity: .85; padding: 0 12px; animation: none; }
+.score-list li.head .rk, .score-list li.head .tm, .score-list li.head .pt { font-family: var(--body); color: #fff; font-size: 12px; }
+.score-list li.top { background: linear-gradient(90deg, #92400e, #b45309 40%, #7c2d12) padding-box, var(--frame-gold) border-box; }
+.score-list li.me { outline: 3px solid #fff; box-shadow: 0 0 16px rgba(255, 255, 255, .6); }
+.score-list .rk { font-family: var(--head); text-align: center; color: var(--gold-l); }
+.score-list .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.score-list .pt { text-align: right; font-size: .85em; }
+.score-list .pt b { font-family: var(--head); font-size: 1.2em; color: var(--gold-l); margin-right: .1em; }
+.score-list .tm { text-align: right; font-family: var(--head); color: var(--gold-l); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.board-title small, .p-board-title small { display: block; font-size: .5em; font-family: var(--body); font-weight: 900; }
+.rest-title { margin: 10px 0 4px; font-size: 15px; text-align: center; color: var(--gold-l); }
+.final { overflow: visible; }
+@media (min-aspect-ratio: 1/1) {
+  .score-list li { font-size: 3vh; padding: .6vh 1.2vw; }
+  .host .stage { overflow-y: auto; align-items: flex-start; }
+}

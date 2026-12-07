@@ -10,6 +10,28 @@ export const fmtSec = ms => (Math.max(0, Number(ms) || 0) / 1000).toFixed(2);
 
 export const DEFAULT_TITLE = 'ゴールデン クイズ祭';
 
+// タイムの表示「分:秒.1/100秒」（例 0:40.19）
+export function fmtTime(ms) {
+  const t = Math.max(0, Math.round((Number(ms) || 0) / 10));
+  const cs = t % 100, s = Math.floor(t / 100) % 60, m = Math.floor(t / 6000);
+  return `${m}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
+}
+
+// 成績の一覧（司会・参加者で共通）。
+// kind 'fast'：その問題の正解者を速い順（{pid, name, ms}）／'total'：全員の成績（{pid, name, pts, time, rank}）
+// mine：自分の pid（参加者の画面で自分の行を光らせる）
+export function scoreRows(list, { kind, mine = null } = {}) {
+  const delay = i => (i < 10 ? 0.3 + i * 0.22 : 2.5 + (i - 10) * 0.04).toFixed(2);
+  const head = `<li class="head"><span class="rk">順位</span><span class="nm">名前</span>${kind === 'total' ? '<span class="pt">正解</span>' : ''}<span class="tm">${kind === 'total' ? '合計タイム' : 'タイム'}</span></li>`;
+  const rows = list.map((p, i) => {
+    const rk = kind === 'fast' ? i + 1 : p.rank;
+    const pt = kind === 'total' ? `<span class="pt"><b>${p.pts}</b>問</span>` : '';
+    const tm = fmtTime(kind === 'fast' ? p.ms : p.time);
+    return `<li class="${rk === 1 ? 'top' : ''} ${mine && p.pid === mine ? 'me' : ''}" style="--d:${delay(i)}s"><span class="rk">${rk}</span><span class="nm">${esc(p.name)}</span>${pt}<span class="tm">${tm}</span></li>`;
+  }).join('');
+  return `<ol class="score-list ${kind}">${head}${rows}</ol>`;
+}
+
 export function genId(n = 10) {
   const a = 'abcdefghijkmnpqrstuvwxyz23456789';
   let s = '';

@@ -2,7 +2,7 @@
 import { connectHost, keepAwake } from './backend.js';
 import { QUESTIONS } from './questions.js';
 import * as S from './sound.js';
-import { $, esc, fmtSec, confetti, rankPlayers, DEFAULT_TITLE } from './common.js';
+import { $, esc, fmtSec, fmtTime, scoreRows, confetti, rankPlayers, DEFAULT_TITLE } from './common.js';
 
 const ROOM_KEY = 'quiz-matsuri-host-room';
 const MID_EVERY = 5; // 何問ごとに中間発表を入れるか
@@ -317,22 +317,17 @@ const views = {
     </section>`;
   },
   fastest() {
-    const list = (st.result?.list || []).slice(0, 10);
-    const n = list.length;
+    const list = st.result?.list || [];
     return `<section class="board">
-      <h2 class="board-title">第${st.q + 1}問 早押しランキング</h2>
-      ${n ? `<ol class="rank-list">${list.map((p, i) => `
-        <li class="${i === 0 ? 'top' : ''}" style="--d:${0.3 + i * 0.26}s"><span class="rk">${i + 1}</span><span class="nm">${esc(p.name)}</span><span class="tm">${fmtSec(p.ms)}<small>秒</small></span></li>`).join('')}
-      </ol>` : '<div class="panel msg"><h2>正解者なし！</h2></div>'}
+      <h2 class="board-title">第${st.q + 1}問 早押しランキング <small>正解者 ${list.length}人</small></h2>
+      ${list.length ? scoreRows(list, { kind: 'fast' }) : '<div class="panel msg"><h2>正解者なし！</h2></div>'}
     </section>`;
   },
   ranking() {
-    const list = (st.standings || []).slice(0, 10);
+    const list = st.standings || [];
     return `<section class="board">
-      <h2 class="board-title">中間発表 <small>${st.q + 1}問終了時点</small></h2>
-      <ol class="rank-list">${list.map((p, i) => `
-        <li class="${p.rank === 1 ? 'top' : ''}" style="--d:${0.3 + i * 0.26}s"><span class="rk">${p.rank}</span><span class="nm">${esc(p.name)}</span><span class="pt">${p.pts}<small>問正解</small></span><span class="tm">${fmtSec(p.time)}<small>秒</small></span></li>`).join('')}
-      </ol>
+      <h2 class="board-title">中間発表 <small>${st.q + 1}問終了時点・全${list.length}人</small></h2>
+      ${scoreRows(list, { kind: 'total' })}
     </section>`;
   },
   final() {
@@ -342,9 +337,9 @@ const views = {
       <div class="podium p${place} ${show ? 'show' : ''} ${cls}">
         <div class="place">${p.rank}位</div>
         <div class="pname">${esc(p.name)}</div>
-        <div class="pinfo">${p.pts}問正解 ・ ${fmtSec(p.time)}秒</div>
+        <div class="pinfo">${p.pts}問正解 ・ ${fmtTime(p.time)}</div>
       </div>` : `<div class="podium p${place}"></div>`;
-    const rest = s.slice(3, 10);
+    const rest = s.slice(3);
     return `<section class="final">
       <h2 class="board-title">${step >= 3 ? '優勝は…' : '最終結果発表'}</h2>
       <div class="podiums">
@@ -352,7 +347,7 @@ const views = {
         ${card(s[0], 1, step >= 3, 'winner')}
         ${card(s[2], 3, step >= 1)}
       </div>
-      ${rest.length ? `<ol class="rest">${rest.map(p => `<li><span class="rk">${p.rank}位</span>${esc(p.name)} <small>${p.pts}問・${fmtSec(p.time)}秒</small></li>`).join('')}</ol>` : ''}
+      ${rest.length ? `<h3 class="rest-title">4位から下の成績</h3>${scoreRows(rest, { kind: 'total' })}` : ''}
     </section>`;
   },
 };

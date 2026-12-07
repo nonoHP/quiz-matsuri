@@ -1,6 +1,6 @@
 // 参加者画面（スマホ）。名前でエントリーして、5択に答える。結果・順位表もこの画面に出る。
 import { connectClient, keepAwake } from './backend.js';
-import { $, esc, fmtSec, genId, confetti, DEFAULT_TITLE } from './common.js';
+import { $, esc, fmtSec, fmtTime, scoreRows, genId, confetti, DEFAULT_TITLE } from './common.js';
 
 const params = new URLSearchParams(location.search);
 let room = (params.get('room') || '').replace(/\D/g, '').slice(0, 4);
@@ -114,14 +114,6 @@ function header() {
   <div class="offline-bar">通信が切れました。つなぎ直しています…</div>`;
 }
 
-function rankRows(list, mine, kind) {
-  return `<ol class="p-rank">${list.map((p, i) => {
-    const rk = kind === 'fast' ? i + 1 : p.rank;
-    const info = kind === 'fast' ? `${fmtSec(p.ms)}<small>秒</small>` : `${p.pts}<small>問</small> ${fmtSec(p.time)}<small>秒</small>`;
-    return `<li class="${p.pid === mine ? 'me' : ''} ${rk === 1 ? 'top' : ''}" style="--d:${0.15 + i * 0.12}s"><span class="rk">${rk}</span><span class="nm">${esc(p.name)}</span><span class="tm">${info}</span></li>`;
-  }).join('')}</ol>`;
-}
-
 const views = {
   lobby: () => `
     <div class="big-msg"><div class="em">エントリー完了！</div>
@@ -160,29 +152,28 @@ const views = {
   fastest: () => {
     const list = st.result?.list || [];
     const idx = list.findIndex(x => x.pid === me.pid);
-    const top = list.slice(0, 10);
-    const mine = idx >= 10 ? `<p class="mine-line">あなたは ${idx + 1}位（${fmtSec(list[idx].ms)}秒）</p>` : '';
-    return `<div class="board-p"><h2 class="p-board-title">第${st.q + 1}問 早押しランキング</h2>
-      ${top.length ? rankRows(top, me.pid, 'fast') + mine : '<div class="big-msg"><div class="em">正解者なし！</div></div>'}</div>`;
+    const mine = idx >= 0 ? `<p class="mine-line">あなたは ${idx + 1}位（${fmtTime(list[idx].ms)}）</p>` : '<p class="mine-line">あなたは今回は正解ならず</p>';
+    return `<div class="board-p"><h2 class="p-board-title">第${st.q + 1}問 早押しランキング <small>正解者 ${list.length}人</small></h2>
+      ${list.length ? mine + scoreRows(list, { kind: 'fast', mine: me.pid }) : '<div class="big-msg"><div class="em">正解者なし！</div></div>'}</div>`;
   },
   ranking: () => {
     const s = st.standings || [];
     const p = s.find(x => x.pid === me.pid);
-    const top = s.slice(0, 10);
-    const mine = p && !top.includes(p) ? `<p class="mine-line">あなたは ${p.rank}位（${p.pts}問・${fmtSec(p.time)}秒）</p>` : '';
-    return `<div class="board-p"><h2 class="p-board-title">中間発表 <small>${st.q + 1}問終了</small></h2>${rankRows(top, me.pid, 'total')}${mine}</div>`;
+    const mine = p ? `<p class="mine-line">あなたは ${p.rank}位（${p.pts}問正解・${fmtTime(p.time)}）</p>` : '';
+    return `<div class="board-p"><h2 class="p-board-title">中間発表 <small>${st.q + 1}問終了・全${s.length}人</small></h2>${mine}${scoreRows(s, { kind: 'total', mine: me.pid })}</div>`;
   },
   final: () => {
     const s = st.standings || [];
     const step = st.step || 0;
     const card = (p, place, show) => p && show ? `
       <div class="p-podium p${place} ${p.pid === me.pid ? 'me' : ''} ${place === 1 ? 'winner' : ''}">
-        <span class="place">${p.rank}位</span><span class="pname">${esc(p.name)}</span><span class="pinfo">${p.pts}問正解・${fmtSec(p.time)}秒</span>
+        <span class="place">${p.rank}位</span><span class="pname">${esc(p.name)}</span><span class="pinfo">${p.pts}問正解・${fmtTime(p.time)}</span>
       </div>` : (p ? `<div class="p-podium p${place} hidden"><span class="place">${place}位</span><span class="pname">？？？</span></div>` : '');
     const p = s.find(x => x.pid === me.pid);
     return `<div class="board-p"><h2 class="p-board-title">${step >= 3 ? '優勝は…' : '最終結果発表'}</h2>
       <div class="p-podiums">${card(s[0], 1, step >= 3)}${card(s[1], 2, step >= 2)}${card(s[2], 3, step >= 1)}</div>
-      ${step >= 3 && p ? `<div class="final-me delay"><p class="rank-now">あなたは ${p.rank === 1 ? '🏆 優勝！' : `<b>${p.rank}</b> 位`}</p><p>${p.pts}問正解 ・ 合計 ${fmtSec(p.time)}秒</p><p>おつかれさまでした！</p></div>` : ''}</div>`;
+      ${step >= 3 && p ? `<div class="final-me delay"><p class="rank-now">あなたは ${p.rank === 1 ? '🏆 優勝！' : `<b>${p.rank}</b> 位`}</p><p>${p.pts}問正解 ・ 合計タイム ${fmtTime(p.time)}</p><p>おつかれさまでした！</p></div>` : ''}
+      ${s.length > 3 ? `<h3 class="rest-title">4位から下の成績</h3>${scoreRows(s.slice(3), { kind: 'total', mine: me.pid })}` : ''}</div>`;
   },
 };
 
