@@ -495,3 +495,78 @@ body.offline .offline-bar { display: block; }
   .score-list li { font-size: 3vh; padding: .6vh 1.2vw; }
   .host .stage { overflow-y: auto; align-items: flex-start; }
 }
+
+/* ===================== シンプル版（昔ながら）=====================
+   グラデーション・光る影・回る照明・飾り書体をやめて、単色と白い線だけにする。
+   動きは紙吹雪と順位発表の「ため」だけ残す。 */
+:root {
+  --head: 'M PLUS 1p', 'Hiragino Sans', 'Yu Gothic', sans-serif;
+  --blue: #1a4fb5; --blue-d: #0d2f86; --yellow: #ffe14d;
+  --frame: #ffffff; --frame-gold: #ffffff;
+}
+body { background: var(--blue); }
+.beams, .sparkles { display: none; }
+
+/* 太字の見出し・数字 */
+.logo-main, .logo-sub, .intro-label, .timer b, .board-title, .p-board-title, .rk, .tm, .pt b, .place, .next, .btn-entry,
+.em, .mark, .time, .qno, .num, .cnt, .hud-q, .hud-title, .hud-code b, .stamp, .entries h2, .lead, .answered b, .pill b,
+.count b, .room b, .rank-now b, .p-title, .msg h2 { font-weight: 900; }
+
+/* 文字は単色（グラデーションの文字をやめる） */
+.logo-main, .intro-label, .board-title, .p-board-title, .big-msg .em.gold, .big-msg.ok .em {
+  background: none; -webkit-text-fill-color: currentColor; color: var(--yellow); filter: none; text-shadow: 0 2px 0 #000;
+}
+.logo-main { font-size: 2.6em; letter-spacing: 0; }
+.logo-sub { transform: none; box-shadow: none; border: 2px solid #fff; letter-spacing: .05em; }
+.intro-label { animation: none; }
+
+/* 枠・パネルは単色＋白い線 */
+.panel, .card, .podium, .p-podium, .score-list li, .rank-list li, .p-rank li {
+  background: var(--blue-d); border: 3px solid #fff; border-radius: 6px; box-shadow: none;
+}
+.panel::before, .card::before { display: none; }
+.score-list li { border-width: 2px; animation: none; }
+.score-list li.head { background: none; border: 0; }
+.score-list li.top, .rank-list li.top, .p-rank li.top, .podium.winner.show, .p-podium.winner { background: #b8860b; box-shadow: none; }
+.podium.winner.show { animation: winner-in .6s 2.6s both; }
+.p-podium.winner { animation: winner-in .6s 2.6s both; }
+.score-list li.me, .p-rank li.me, .p-podium.me { outline: 3px solid var(--yellow); box-shadow: none; }
+
+/* 問題・選択肢 */
+.qtext { animation: none; }
+.qno { background: var(--yellow); color: #000; border: 2px solid #fff; border-radius: 4px; }
+.ch, .pch {
+  background: var(--c); border: 2px solid #fff; border-radius: 6px; box-shadow: none; text-shadow: none; animation: none;
+}
+.ch .num, .pch .num, .pick .num { box-shadow: none; }
+.reveal .ch.correct { animation: none; transform: none; border: 4px solid var(--yellow); }
+.reveal .ch.correct::after { animation: none; border-width: 3px; }
+.reveal .ch.dim { filter: none; opacity: .35; }
+.bar i { animation: none; }
+.timer { background: conic-gradient(var(--yellow) calc(var(--p) * 360deg), rgba(255, 255, 255, .2) 0); box-shadow: none; }
+.timer::before { background: var(--blue-d); }
+.timer.urgent { background: conic-gradient(var(--red) calc(var(--p) * 360deg), rgba(255, 255, 255, .2) 0); box-shadow: none; }
+.timer.urgent b { animation: none; color: #fff; }
+.stamp { text-shadow: none; animation: none; -webkit-text-stroke: 5px var(--red); }
+.pill { border: 2px solid #fff; }
+
+/* ボタン */
+.next, .print-btn { background: var(--yellow); color: #000; border: 2px solid #fff; border-radius: 6px; box-shadow: 0 3px 0 #000; }
+.next:active { box-shadow: none; }
+.btn-entry { background: var(--red); border: 2px solid #fff; border-radius: 6px; box-shadow: 0 3px 0 #000; }
+.share { border-radius: 6px; }
+.controls { background: var(--blue-d); border-top: 2px solid #fff; }
+.overlay { background: var(--blue); }
+
+/* 参加者の画面 */
+.p-head { background: var(--blue-d); border-bottom: 2px solid #fff; }
+.p-title { color: var(--yellow); }
+.qmini { background: var(--blue-d); border: 2px solid #fff; border-radius: 6px; }
+.pbar i { background: var(--yellow); }
+.answered-card { background: var(--blue-d); border: 3px solid #fff; border-radius: 6px; animation: none; }
+.big-msg { animation: none; }
+.big-msg.ok .mark, .big-msg.ng .mark { text-shadow: none; }
+.chip { background: #fff; border: 2px solid var(--blue-d); animation: none; }
+.mine-line { background: var(--blue-d); border: 2px solid #fff; border-radius: 6px; }
+.board-p, .p-rank li, .intro-pop { animation: none; }
+.host .hud { background: var(--blue-d); border-bottom: 2px solid #fff; }
