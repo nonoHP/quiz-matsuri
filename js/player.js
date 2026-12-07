@@ -66,7 +66,8 @@ function showEntry(err = '', askCode = false) {
       }
       history.replaceState(null, '', `?room=${room}`);
     }
-    me = { pid: genId(), name };
+    const m = await db.get(`${base()}/meta`);
+    me = { pid: genId(), name, created: m?.created || 0 };
     await db.set(`${base()}/players/${me.pid}`, { name, joined: Date.now() });
     localStorage.setItem(myKey(), JSON.stringify(me));
     keepAwake();
@@ -78,7 +79,12 @@ function start() {
   if (started) return;
   started = true;
   keepAwake();
-  db.listen(`${base()}/meta`, m => { meta = m || {}; const t = $('.p-title'); if (t) t.textContent = meta.title || DEFAULT_TITLE; });
+  db.listen(`${base()}/meta`, m => {
+    meta = m || {};
+    // 司会が「新しい大会」にしたら、名前の入力からやり直す
+    if (me && meta.created && me.created && meta.created !== me.created) { resetMe(); return; }
+    const t = $('.p-title'); if (t) t.textContent = meta.title || DEFAULT_TITLE;
+  });
   db.listen(`${base()}/players`, p => {
     players = p || {};
     const n = Object.keys(players).length;
@@ -86,6 +92,12 @@ function start() {
     renderChips();
   });
   db.listen(`${base()}/state`, s => onState(s || {}));
+}
+
+function resetMe() {
+  localStorage.removeItem(myKey());
+  localStorage.removeItem(ansKey());
+  location.reload();
 }
 
 function onState(s) {

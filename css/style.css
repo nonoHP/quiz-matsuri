@@ -458,3 +458,13 @@ body.offline .offline-bar { display: block; }
 .chips.small { justify-content: center; max-height: 30vh; overflow: hidden; }
 .chips.small .chip { font-size: 13px; padding: 2px 10px; }
 .intro-pop { font-size: 64px !important; animation: zoom-in .6s cubic-bezier(.2, 1.5, .4, 1) both; }
+
+/* 参加QRの印刷ボタン・固定コードの説明 */
+.join-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 1.4vh; }
+.join-btns .share { margin-top: 0; }
+.print-btn {
+  font-weight: 900; font-size: 15px; color: #3b1d00; text-decoration: none;
+  background: var(--gold-grad); border: 2px solid #fff7c2; border-radius: 999px; padding: 8px 18px;
+}
+.fixed-note { font-size: 12px; opacity: .85; margin: 1vh 0 0; }
+.fixed-note b { color: var(--gold-l); }

@@ -49,12 +49,15 @@ async function init() {
 }
 
 // 参加コードを決めて親機になる。前回の大会があれば続きから（読み込み直したとき）
+// 参加コードは一度決めたら変えない（印刷したQRをずっと使えるように）。
+// host.html?room=1234 で開くと、そのコードを使う（司会のスマホを替えるとき用）。
 async function openRoom() {
-  let code = localStorage.getItem(ROOM_KEY);
-  let resumed = !!code;
+  const fromUrl = (new URLSearchParams(location.search).get('room') || '').replace(/\D/g, '');
+  let code = fromUrl.length === 4 ? fromUrl : localStorage.getItem(ROOM_KEY);
+  const fixed = !!code;
   const onStatus = s => { net = s; renderNet(); };
-  for (let attempt = 0; attempt < 10; attempt++) {
-    if (!code) { code = String(Math.floor(1000 + Math.random() * 9000)); resumed = false; }
+  for (let attempt = 0; attempt < 12; attempt++) {
+    if (!code) code = String(Math.floor(1000 + Math.random() * 9000));
     try {
       db = await connectHost(code, { onStatus });
       room = code;
@@ -62,12 +65,13 @@ async function openRoom() {
       return;
     } catch (e) {
       if (e?.type !== 'unavailable-id') throw e;
+      if (!fixed) { code = null; continue; } // 初めて決めるときは別の番号で
       // 読み込み直した直後は、前の接続が仲介サーバーに少し残るので待ってやり直す
-      if (resumed && attempt < 5) { await new Promise(r => setTimeout(r, 3000)); continue; }
-      code = null;
+      $('#stage').innerHTML = `<div class="panel msg"><h2>準備中…</h2><p>参加コード ${esc(code)} の準備をしています（${attempt + 1}）</p></div>`;
+      await new Promise(r => setTimeout(r, 4000));
     }
   }
-  throw new Error('参加コードを用意できませんでした');
+  throw new Error(`参加コード ${code} は使用中です。ほかのタブやスマホで司会画面が開いていないか確かめて、閉じてから開き直してください。`);
 }
 
 function renderNet() {
@@ -77,10 +81,10 @@ function renderNet() {
   e.classList.toggle('bad', !net.server);
 }
 
-async function initRoom() {
+async function initRoom(keep = {}) {
   await db.update(`rooms/${room}`, {
-    meta: { title: DEFAULT_TITLE, created: Date.now() },
-    state: { phase: 'lobby', seq: 1, q: 0, total: total(), duration: 10 },
+    meta: { title: keep.title || DEFAULT_TITLE, created: Date.now() },
+    state: { phase: 'lobby', seq: (keep.seq || 0) + 1, q: 0, total: total(), duration: keep.duration || 10 },
   });
 }
 
@@ -256,7 +260,11 @@ const views = {
           <div class="qr" id="qr"></div>
           <p class="lead">スマホで読み取ってエントリー！</p>
           <p class="url">${esc(joinUrl())}</p>
-          <button id="share" class="share" type="button">参加URLを送る（LINEなど）</button>
+          <div class="join-btns">
+            <button id="share" class="share" type="button">参加URLを送る（LINEなど）</button>
+            <a class="print-btn" href="print.html?room=${esc(room)}&t=${encodeURIComponent(meta.title || DEFAULT_TITLE)}" target="_blank" rel="noopener">QRを印刷</a>
+          </div>
+          <p class="fixed-note">参加コード <b>${esc(room)}</b> は「新しい大会」でも変わりません。印刷したQRはずっと使えます。</p>
         </div>
         <div class="panel entries">
           <h2>エントリー <b id="nPlayers">${nPlayers()}</b> 人</h2>
@@ -418,10 +426,12 @@ $('#title').addEventListener('change', e => {
 });
 $('#dur').addEventListener('change', e => setState({ duration: Number(e.target.value) }));
 $('#reset').addEventListener('click', async () => {
-  if (!confirm('新しい大会を始めます。いまの参加者と点数はリセットされ、参加コードが変わります。よろしいですか？')) return;
-  localStorage.removeItem(`quiz-matsuri-host-db-${room}`);
-  localStorage.removeItem(ROOM_KEY);
-  location.reload();
+  if (!confirm('新しい大会を始めます。いまの参加者と点数はリセットされます（参加コードとQRはそのまま）。よろしいですか？')) return;
+  clearTimeout(autoTimer);
+  const keep = { title: meta.title, duration: st.duration, seq: st.seq };
+  await db.remove(`rooms/${room}`);
+  shownSeq = null; prevN = null;
+  await initRoom(keep);
 });
 $('#mute').addEventListener('click', e => {
   S.setMuted(!S.isMuted());
@@ -429,6 +439,10 @@ $('#mute').addEventListener('click', e => {
   if (!S.isMuted() && st.phase === 'question') S.thinkStart();
 });
 $('#stage').addEventListener('click', async e => {
+  if (e.target.classList.contains('print-btn')) {
+    e.target.href = `print.html?room=${room}&t=${encodeURIComponent(meta.title || DEFAULT_TITLE)}`;
+    return;
+  }
   if (e.target.id !== 'share') return;
   const url = joinUrl();
   const text = `「${meta.title || DEFAULT_TITLE}」に参加してね！ 参加コード ${room}`;

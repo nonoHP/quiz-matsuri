@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>参加QRの印刷｜ゴールデン クイズ祭</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8F%86%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@500;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+  /* 印刷用：白い紙に紺と金（インクを使いすぎない） */
+  :root { --navy: #1E1B4B; --gold: #CA8A04; --red: #DC2626; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'M PLUS 1p', sans-serif; color: var(--navy); background: #e5e7eb; }
+  .tools { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; padding: 10px; background: var(--navy); color: #fff; font-weight: 800; }
+  .tools label { display: flex; align-items: center; gap: 4px; }
+  .tools input[type=text], .tools input[type=number] { font: inherit; padding: 6px 8px; border-radius: 8px; border: 0; }
+  .tools input[type=number] { width: 5em; }
+  .tools button { font: inherit; font-weight: 900; padding: 8px 18px; border-radius: 999px; border: 2px solid #fff; background: var(--gold); color: #fff; cursor: pointer; }
+  .tip { width: 100%; text-align: center; font-size: 12px; font-weight: 500; opacity: .85; margin: 0; }
+  .sheet { width: 210mm; height: 296mm; margin: 12px auto; background: #fff; padding: 10mm; box-shadow: 0 4px 20px rgba(0,0,0,.2); overflow: hidden; }
+
+  .card { border: 1.2mm solid var(--gold); border-radius: 6mm; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; position: relative; }
+  .card::before { content: ''; position: absolute; inset: 1.6mm; border: .4mm solid var(--gold); border-radius: 4.5mm; pointer-events: none; }
+  .sub { font-family: 'Dela Gothic One', sans-serif; background: var(--red); color: #fff; border-radius: 999px; padding: .4em 1.2em; letter-spacing: .1em; }
+  .title { font-family: 'Dela Gothic One', sans-serif; color: var(--navy); line-height: 1.15; word-break: keep-all; overflow-wrap: anywhere; }
+  .qr svg { width: 100%; height: 100%; display: block; }
+  .code b { font-family: 'Dela Gothic One', sans-serif; color: var(--red); letter-spacing: .12em; }
+  .url { word-break: break-all; color: #555; }
+  .steps { list-style: none; padding: 0; margin: 0; text-align: left; font-weight: 800; }
+  .steps li::before { content: attr(data-n); display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; margin-right: .5em; border-radius: 50%; background: var(--navy); color: #fff; font-size: .85em; }
+
+  /* 大きく1つ（貼る用）。紙のクラスは lay-◯◯（中の並べ方の .cards と分ける） */
+  .lay-big .card { height: 100%; gap: 7mm; padding: 14mm; }
+  .lay-big .sub { font-size: 7mm; }
+  .lay-big .title { font-size: 17mm; }
+  .lay-big .qr { width: 120mm; height: 120mm; }
+  .lay-big .code { font-size: 9mm; font-weight: 900; margin: 0; }
+  .lay-big .code b { font-size: 16mm; }
+  .lay-big .url { font-size: 3.6mm; margin: 0; }
+  .lay-big .steps { font-size: 6mm; display: flex; flex-direction: column; gap: 2.5mm; }
+
+  /* 小さく6つ（切って配る用） */
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 0; height: 100%; }
+  .cards .cell { padding: 3mm; border: .2mm dashed #bbb; min-height: 0; overflow: hidden; }
+  .cards .card { height: 100%; gap: 2mm; padding: 4mm; border-width: .8mm; }
+  .cards .card::before { inset: 1mm; border-width: .3mm; }
+  .cards .sub { font-size: 3mm; }
+  .cards .title { font-size: 6.5mm; }
+  .cards .qr { width: 46mm; height: 46mm; }
+  .cards .code { font-size: 3.6mm; font-weight: 900; margin: 0; }
+  .cards .code b { font-size: 6mm; }
+  .cards .url { font-size: 2.2mm; margin: 0; }
+  .cards .steps { display: none; }
+
+  @page { size: A4 portrait; margin: 0; }
+  @media print {
+    body { background: #fff; }
+    .tools { display: none; }
+    .sheet { margin: 0; box-shadow: none; }
+  }
+  @media screen and (max-width: 820px) {
+    .sheet { zoom: .45; }
+  }
+</style>
+</head>
+<body>
+<div class="tools">
+  <label>参加コード <input id="code" type="number" min="1000" max="9999"></label>
+  <label>大会名 <input id="title" type="text" maxlength="24"></label>
+  <label><input type="radio" name="lay" value="big" checked> 大きく1つ（貼る用）</label>
+  <label><input type="radio" name="lay" value="cards"> 小さく6つ（配る用）</label>
+  <button id="print" type="button">印刷する</button>
+  <p class="tip">スマホからは「印刷する」→ プリンターを選ぶか「PDFとして保存」。PCなら A4・倍率100%・余白なし で印刷。</p>
+</div>
+<div id="sheet" class="sheet lay-big"></div>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  $('#code').value = (q.get('room') || '').replace(/\D/g, '').slice(0, 4);
+  $('#title').value = q.get('t') || 'ゴールデン クイズ祭';
+
+  function qrSvg(url) {
+    try {
+      const qr = qrcode(0, 'M');
+      qr.addData(url);
+      qr.make();
+      return qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+    } catch { return '<p>QRを作れませんでした</p>'; }
+  }
+
+  function card(code, title, url) {
+    return `<div class="card">
+      <span class="sub">全員参加！ 早押し5択</span>
+      <div class="title">${esc(title)}</div>
+      <div class="qr">${qrSvg(url)}</div>
+      <p class="code">参加コード <b>${esc(code)}</b></p>
+      <ol class="steps">
+        <li data-n="1">スマホのカメラでQRを読み取る</li>
+        <li data-n="2">名前（ニックネーム）を入れて「エントリー！」</li>
+        <li data-n="3">問題が出たら5つの中からタップ！ 速いほど上位</li>
+      </ol>
+      <p class="url">${esc(url)}</p>
+    </div>`;
+  }
+
+  function render() {
+    const code = ($('#code').value || '').replace(/\D/g, '').slice(0, 4);
+    const title = $('#title').value.trim() || 'ゴールデン クイズ祭';
+    const lay = document.querySelector('input[name=lay]:checked').value;
+    const sheet = $('#sheet');
+    sheet.className = `sheet lay-${lay}`;
+    if (code.length !== 4) { sheet.innerHTML = '<p style="text-align:center;margin-top:40mm;font-size:6mm">参加コード（4けた）を入れてください</p>'; return; }
+    const url = new URL(`index.html?room=${code}`, location.href).href;
+    sheet.innerHTML = lay === 'big'
+      ? card(code, title, url)
+      : `<div class="cards">${Array.from({ length: 6 }, () => `<div class="cell">${card(code, title, url)}</div>`).join('')}</div>`;
+    document.title = `参加QR ${code}｜${title}`;
+  }
+  document.querySelectorAll('input').forEach(i => i.addEventListener('input', render));
+  $('#print').addEventListener('click', () => window.print());
+  document.fonts?.ready.then(render);
+  render();
+</script>
+</body>
+</html>
