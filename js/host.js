@@ -89,8 +89,10 @@ async function initRoom(keep = {}) {
 }
 
 // ---------- 進行 ----------
-async function next() {
+// auto=true は時間切れ・全員回答による自動の締め切り。問題中は手で進められない（誤って押して終わらないように）
+async function next(auto = false) {
   if (busy) return;
+  if (st.phase === 'question' && !auto) return;
   busy = true;
   clearTimeout(autoTimer);
   try {
@@ -236,7 +238,7 @@ function tickLoop() {
   }
   if (sec !== lastTick) { lastTick = sec; if (sec <= 5 && sec > 0) S.tick(sec <= 3); }
   const allIn = nPlayers() > 0 && answeredCount >= nPlayers();
-  if ((left <= 0 || allIn) && !busy) next();
+  if ((left <= 0 || allIn) && !busy) next(true);
 }
 
 // ---------- 画面 ----------
@@ -394,13 +396,13 @@ function renderControls() {
   const ph = st.phase || 'lobby';
   const q = st.q || 0;
   let label = {
-    lobby: 'クイズ開始 ▶', intro: '問題を出す ▶', question: '締め切る ■', closed: '正解発表 ▶', reveal: '早押しランキング ▶', ranking: '次の問題 ▶',
+    lobby: 'クイズ開始 ▶', intro: '問題を出す ▶', question: '回答受付中…', closed: '正解発表 ▶', reveal: '早押しランキング ▶', ranking: '次の問題 ▶',
   }[ph];
   if (ph === 'fastest') label = q + 1 >= total() ? '最終結果発表 ▶' : (q + 1) % MID_EVERY === 0 ? '中間発表 ▶' : '次の問題 ▶';
   if (ph === 'final') label = ['3位の発表 ▶', '2位の発表 ▶', '優勝者の発表 ▶', 'おしまい'][st.step || 0];
   const b = $('#next');
   b.textContent = label;
-  b.disabled = ph === 'final' && (st.step || 0) >= 3;
+  b.disabled = ph === 'question' || (ph === 'final' && (st.step || 0) >= 3);
   $('#dur').value = String(st.duration || 10);
 }
 
