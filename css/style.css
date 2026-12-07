@@ -103,8 +103,6 @@ body.host[data-phase="lobby"] .hud-title { visibility: hidden; }
 .ghost { background: transparent; color: #ddd; border: 1px solid #666; border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: 13px; }
 .ghost:hover { border-color: var(--gold-l); color: #fff; }
 body.host:not([data-phase="lobby"]) .lobby-only { display: none; }
-.demo { color: #fca5a5; font-size: 13px; }
-.demo a { color: var(--gold-l); }
 .next {
   font-family: var(--head); font-size: 20px; color: #3b1d00; cursor: pointer;
   background: var(--gold-grad); border: 3px solid #fff7c2; border-radius: 999px; padding: 8px 30px;
@@ -296,7 +294,6 @@ body.player { overflow: auto; }
 .room { margin: 0; text-align: center; font-weight: 800; }
 .room b { font-family: var(--head); font-size: 1.6em; color: var(--gold-l); letter-spacing: .1em; }
 .err { color: #fca5a5; margin: 0; font-weight: 800; }
-.demo-note { font-size: 12px; color: #fca5a5; margin: 0; text-align: center; }
 .btn-entry {
   font-family: var(--head); font-size: 26px; padding: 14px; border-radius: 999px; cursor: pointer; color: #fff;
   background: linear-gradient(180deg, #f87171, var(--red) 50%, #991b1b); border: 3px solid var(--gold-l); box-shadow: 0 5px 0 #7f1d1d;
@@ -349,3 +346,115 @@ body.player { overflow: auto; }
 .rank-now { font-size: 22px; margin: 0; }
 .rank-now b { font-family: var(--head); font-size: 64px; color: var(--gold-l); }
 .final-me.delay { animation: pop-in .6s 2.6s both; }
+
+/* ===================== スマホ対応（司会もスマホ） ===================== */
+.net { font-size: .85em; margin-left: .4em; padding: 1px 8px; border-radius: 999px; background: rgba(22, 163, 74, .35); }
+.net.bad { background: rgba(220, 38, 38, .6); }
+.share {
+  margin-top: 1.4vh; font-weight: 900; font-size: 15px; color: #fff; cursor: pointer;
+  background: #06C755; border: 2px solid #fff; border-radius: 999px; padding: 8px 18px;
+}
+.offline-bar { display: none; background: var(--red); color: #fff; text-align: center; font-weight: 900; padding: 6px; font-size: 14px; }
+body.offline .offline-bar { display: block; }
+
+@media (max-aspect-ratio: 1/1) {
+  .host .hud { height: 44px; font-size: 12px; padding: 0 10px; gap: 6px; }
+  .host .hud-title { display: none; }
+  .host .stage { top: 44px; bottom: 118px; padding: 10px 12px; align-items: flex-start; overflow-y: auto; }
+  .controls { height: 118px; flex-direction: column-reverse; align-items: stretch; justify-content: center; gap: 8px; padding: 8px 10px; }
+  .ctl-left { gap: 6px; font-size: 12px; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; justify-content: flex-start; }
+  .ctl-left > * { flex: none; }
+  .controls label { font-size: 12px; }
+  .controls input { width: 9em; font-size: 13px; padding: 4px 6px; }
+  .controls select { font-size: 13px; padding: 4px; }
+  .ghost { font-size: 12px; padding: 4px 8px; }
+  .next { font-size: 20px; padding: 10px; width: 100%; }
+  .overlay-box { padding: 0 18px; }
+  .overlay .next { font-size: 22px; padding: 14px 20px; }
+  .overlay-box p { font-size: 14px; }
+  .logo.big { font-size: 10px; }
+  .lobby { gap: 14px; }
+  .lobby-grid { grid-template-columns: 1fr; gap: 12px; }
+  .join { padding: 14px; }
+  .qr { width: 58vw; }
+  .lead { font-size: 16px; margin: 10px 0 4px; }
+  .url { font-size: 11px; }
+  .entries { min-height: 0; padding: 14px; }
+  .entries h2 { font-size: 18px; }
+  .chips { max-height: none; gap: 6px; }
+  .chip { font-size: 14px; padding: 3px 10px; }
+  .intro { margin-top: 22vh; }
+  .intro-label { font-size: 24vw; }
+  .intro-sub { font-size: 22px; }
+  .question { gap: 12px; }
+  .qtext, .qtext.small { font-size: 20px; min-height: 0; padding: 12px; gap: 10px; border-width: 4px; }
+  .qbody { grid-template-columns: 1fr; gap: 12px; }
+  .side { flex-direction: row; justify-content: center; gap: 24px; order: -1; }
+  .timer { width: 96px; height: 96px; }
+  .timer::before { inset: 7px; }
+  .timer b { font-size: 46px; }
+  .timer small { bottom: 10px; font-size: 11px; }
+  .answered { font-size: 14px; }
+  .choices, .choices.wide { grid-template-columns: 1fr; gap: 8px; }
+  .ch { font-size: 19px; padding: 9px 12px; gap: 10px; border-radius: 12px; }
+  .stamp { font-size: 19vw; -webkit-text-stroke: 4px var(--red); top: 38%; }
+  .reveal .ch.correct::after { right: 92px; }
+  .cnt { min-width: 4.6em; }
+  .reveal-foot { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .pill { font-size: 16px; padding: 4px 14px; }
+  .explain { font-size: 14px; }
+  .board { gap: 12px; }
+  .board-title { font-size: 26px; }
+  .rank-list { width: 100%; gap: 6px; }
+  .rank-list li { font-size: 17px; padding: 6px 10px; gap: 8px; }
+  .rank-list li.top { font-size: 20px; }
+  .podiums { grid-template-columns: 1fr; gap: 10px; }
+  .podium, .podium.p1 { min-height: 0; padding: 12px; }
+  .podium.p1 { order: -1; }
+  .place, .p1 .place { font-size: 22px; }
+  .pname { font-size: 26px; margin: 4px 0; }
+  .p1 .pname { font-size: 34px; }
+  .pinfo { font-size: 13px; }
+  .rest { font-size: 14px; }
+  .msg { padding: 20px; }
+  .msg h2 { font-size: 26px; }
+}
+
+/* 参加者のスマホに出す順位表 */
+.board-p { display: flex; flex-direction: column; gap: 10px; animation: fade-up .4s both; }
+.p-board-title {
+  font-family: var(--head); font-size: 24px; margin: 4px 0; text-align: center;
+  background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 0 #7c2d12);
+}
+.p-board-title small { font-size: .55em; }
+.p-rank { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.p-rank li {
+  display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 17px; padding: 7px 10px; border-radius: 12px;
+  background: linear-gradient(90deg, #2a2675, #15133d) padding-box, var(--frame) border-box; border: 2px solid transparent;
+  animation: slide-in .4s var(--d) both;
+}
+.p-rank li.top { background: linear-gradient(90deg, #92400e, #b45309 40%, #7c2d12) padding-box, var(--frame) border-box; }
+.p-rank li.me { outline: 3px solid #fff; box-shadow: 0 0 18px rgba(255, 255, 255, .6); }
+.p-rank .rk { font-family: var(--head); width: 1.8em; text-align: center; color: var(--gold-l); }
+.p-rank .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-rank .tm { font-family: var(--head); color: var(--gold-l); white-space: nowrap; }
+.p-rank small { font-family: var(--body); font-size: .65em; color: #fff; margin: 0 .15em; }
+.mine-line { text-align: center; font-weight: 900; background: rgba(255, 255, 255, .12); border-radius: 10px; padding: 8px; margin: 4px 0; }
+.p-podiums { display: flex; flex-direction: column; gap: 8px; }
+.p-podium {
+  display: flex; flex-direction: column; align-items: center; padding: 10px; border-radius: 16px; animation: pop-in .5s both;
+  background: linear-gradient(180deg, #2a2675, #15133d) padding-box, var(--frame) border-box; border: 3px solid transparent;
+}
+.p-podium.hidden { opacity: .45; animation: none; }
+.p-podium.winner { animation: winner-in .8s 2.6s cubic-bezier(.2, 1.5, .4, 1) both; background: linear-gradient(180deg, #b45309, #7c2d12) padding-box, var(--frame) border-box; }
+.p-podium.me { outline: 3px solid #fff; }
+.p-podium .place { font-size: 20px; }
+.p-podium .pname { font-size: 24px; margin: 2px 0; font-weight: 900; }
+.p-podium.p1 .pname { font-size: 32px; }
+.p-podium .pinfo { font-size: 13px; }
+.final-me { text-align: center; font-weight: 800; }
+.big-msg .sub { margin: 0; opacity: .9; }
+.explain-p { font-size: 14px; opacity: .85; margin: 0; padding: 0 8px; }
+.chips.small { justify-content: center; max-height: 30vh; overflow: hidden; }
+.chips.small .chip { font-size: 13px; padding: 2px 10px; }
+.intro-pop { font-size: 64px !important; animation: zoom-in .6s cubic-bezier(.2, 1.5, .4, 1) both; }

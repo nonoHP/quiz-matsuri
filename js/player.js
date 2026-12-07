@@ -1,113 +1,124 @@
-// 参加者画面（スマホ）。名前でエントリーして、5択に答える。
-import { connect, isDemo } from './backend.js';
+// 参加者画面（スマホ）。名前でエントリーして、5択に答える。結果・順位表もこの画面に出る。
+import { connectClient, keepAwake } from './backend.js';
 import { $, esc, fmtSec, genId, confetti, DEFAULT_TITLE } from './common.js';
 
 const params = new URLSearchParams(location.search);
 let room = (params.get('room') || '').replace(/\D/g, '').slice(0, 4);
-let db, me = null;
-let st = {}, meta = {}, myScore = null, nP = 0;
-const myAns = {};          // 問題番号 → {c, ms}
-let qKey = null, qT0 = 0, barTimer = null, shownKey = null, celebrated = false;
+let db = null, me = null;
+let st = {}, meta = {}, players = {};
+let myAns = {};            // 問題番号 → {c, ms}（自分の回答。この端末にだけ保存）
+let qKey = null, qT0 = 0, barTimer = null, shownKey = null, celebrated = false, started = false;
 
 const myKey = () => `quiz-matsuri-player-${room}`;
+const ansKey = () => `quiz-matsuri-ans-${room}`;
 const base = () => `rooms/${room}`;
 const app = $('#app');
+const CH = ['①', '②', '③', '④', '⑤'];
 
 async function init() {
+  if (!room) { showEntry(); return; }
+  app.innerHTML = '<p class="loading">大会につないでいます…</p>';
   try {
-    db = await connect();
+    await join();
   } catch (e) {
-    app.innerHTML = `<div class="card"><h2>つながりませんでした</h2><p>${esc(e.message)}</p></div>`;
+    showEntry(e.message, true);
     return;
   }
-  if (room) {
-    try { me = JSON.parse(localStorage.getItem(myKey()) || 'null'); } catch { me = null; }
-    if (me && !(await db.get(`${base()}/players/${me.pid}`))) me = null;
-  }
+  try { me = JSON.parse(localStorage.getItem(myKey()) || 'null'); } catch { me = null; }
+  if (me && !(await db.get(`${base()}/players/${me.pid}`))) me = null;
   if (me) start(); else showEntry();
 }
 
-// 入口に、司会が付けた大会名を出す
-async function showTitle() {
-  if (!room) return;
-  const m = await db.get(`${base()}/meta`);
-  const t = $('.entry .logo-main');
-  if (t && m?.title) t.textContent = m.title;
+async function join() {
+  db = await connectClient(room, { onStatus: s => setNet(s) });
+  try { myAns = JSON.parse(localStorage.getItem(ansKey()) || '{}') || {}; } catch { myAns = {}; }
 }
 
-function showEntry(err = '') {
+function setNet(s) {
+  document.body.classList.toggle('offline', s === 'lost');
+}
+
+function showEntry(err = '', askCode = false) {
+  const needCode = !room || askCode;
   app.innerHTML = `
     <div class="entry">
-      <div class="logo"><span class="logo-sub">全員参加！ 早押し5択</span><span class="logo-main">${esc(DEFAULT_TITLE)}</span></div>
+      <div class="logo"><span class="logo-sub">全員参加！ 早押し5択</span><span class="logo-main">${esc(meta.title || DEFAULT_TITLE)}</span></div>
       <form id="f" class="card">
-        ${room ? `<p class="room">参加コード <b>${esc(room)}</b></p>` : `<label>参加コード（4けた）<input id="code" inputmode="numeric" maxlength="4" autocomplete="off" required></label>`}
+        ${needCode ? `<label>参加コード（4けた）<input id="code" inputmode="numeric" maxlength="4" autocomplete="off" value="${esc(room)}" required></label>` : `<p class="room">参加コード <b>${esc(room)}</b></p>`}
         <label>名前（ニックネーム）<input id="name" maxlength="12" autocomplete="nickname" placeholder="例：たろう" required></label>
         ${err ? `<p class="err">${esc(err)}</p>` : ''}
         <button class="btn-entry" type="submit">エントリー！</button>
-        ${isDemo ? '<p class="demo-note">お試しモード：司会画面と同じブラウザで開いてください</p>' : ''}
       </form>
     </div>`;
-  $('#name').focus();
-  showTitle();
+  if (!needCode) db?.get(`${base()}/meta`).then(m => { const t = $('.entry .logo-main'); if (t && m?.title) t.textContent = m.title; });
   $('#f').addEventListener('submit', async e => {
     e.preventDefault();
-    const btn = e.submitter || $('.btn-entry');
-    btn.disabled = true;
-    if (!room) room = ($('#code').value || '').replace(/\D/g, '');
+    const btn = $('.btn-entry');
     const name = $('#name').value.trim().slice(0, 12);
-    if (!name) { btn.disabled = false; return; }
-    const s = await db.get(`${base()}/state`);
-    if (!s) { room = params.get('room') ? room : ''; showEntry('その参加コードの大会が見つかりません'); return; }
+    if (!name) return;
+    btn.disabled = true;
+    btn.textContent = 'つないでいます…';
+    if (needCode) {
+      const code = ($('#code').value || '').replace(/\D/g, '').slice(0, 4);
+      if (code !== room || !db) {
+        room = code;
+        try { await join(); } catch (er) { showEntry(er.message, true); $('#name').value = name; return; }
+      }
+      history.replaceState(null, '', `?room=${room}`);
+    }
     me = { pid: genId(), name };
     await db.set(`${base()}/players/${me.pid}`, { name, joined: Date.now() });
     localStorage.setItem(myKey(), JSON.stringify(me));
-    if (!params.get('room')) history.replaceState(null, '', `?room=${room}`);
+    keepAwake();
     start();
   });
 }
 
 function start() {
+  if (started) return;
+  started = true;
+  keepAwake();
   db.listen(`${base()}/meta`, m => { meta = m || {}; const t = $('.p-title'); if (t) t.textContent = meta.title || DEFAULT_TITLE; });
   db.listen(`${base()}/players`, p => {
-    nP = p ? Object.keys(p).length : 0;
-    const e = $('#np'); if (e) e.textContent = nP;
-    // 司会が「新しい大会」にしたなどで自分が消えたら、エントリーからやり直す
-    if (p && me && !p[me.pid]) { localStorage.removeItem(myKey()); location.reload(); }
+    players = p || {};
+    const n = Object.keys(players).length;
+    const e = $('#np'); if (e) e.textContent = n;
+    renderChips();
   });
-  db.listen(`${base()}/scores/${me.pid}`, s => { myScore = s; });
   db.listen(`${base()}/state`, s => onState(s || {}));
 }
 
 function onState(s) {
   st = s;
-  const ph = st.phase;
-  if (ph === 'question') {
+  if (st.phase === 'question') {
     const k = `${st.q}-${st.startedAt}`;
     if (k !== qKey) { qKey = k; qT0 = performance.now(); }
-  }
-  // 読み込み直したときは、自分の回答をデータから取り戻す
-  if (['question', 'closed', 'reveal', 'fastest'].includes(ph) && myAns[st.q] === undefined) {
-    const q = st.q;
-    myAns[q] = null;
-    db.get(`${base()}/answers/${q}/${me.pid}`).then(a => { if (a) { myAns[q] = a; render(true); } });
   }
   render();
 }
 
 function header() {
-  return `<header class="p-head"><span class="p-title">${esc(meta.title || DEFAULT_TITLE)}</span><span class="p-name">${esc(me.name)}</span></header>`;
+  return `<header class="p-head"><span class="p-title">${esc(meta.title || DEFAULT_TITLE)}</span><span class="p-name">${esc(me.name)}</span></header>
+  <div class="offline-bar">通信が切れました。つなぎ直しています…</div>`;
 }
 
-const CH = ['①', '②', '③', '④', '⑤'];
+function rankRows(list, mine, kind) {
+  return `<ol class="p-rank">${list.map((p, i) => {
+    const rk = kind === 'fast' ? i + 1 : p.rank;
+    const info = kind === 'fast' ? `${fmtSec(p.ms)}<small>秒</small>` : `${p.pts}<small>問</small> ${fmtSec(p.time)}<small>秒</small>`;
+    return `<li class="${p.pid === mine ? 'me' : ''} ${rk === 1 ? 'top' : ''}" style="--d:${0.15 + i * 0.12}s"><span class="rk">${rk}</span><span class="nm">${esc(p.name)}</span><span class="tm">${info}</span></li>`;
+  }).join('')}</ol>`;
+}
 
 const views = {
   lobby: () => `
     <div class="big-msg"><div class="em">エントリー完了！</div>
     <p class="who">${esc(me.name)} さん</p>
     <p>司会の合図でクイズが始まります。<br>この画面のままお待ちください。</p>
-    <p class="count">いま <b id="np">${nP}</b> 人がエントリー中</p></div>`,
+    <p class="count">いま <b id="np">${Object.keys(players).length}</b> 人がエントリー中</p>
+    <div id="chips" class="chips small"></div></div>`,
   intro: () => `
-    <div class="big-msg"><div class="em gold">${st.q + 1 === st.total ? '最終問題' : `第${st.q + 1}問`}</div><p>前の画面に注目！</p></div>`,
+    <div class="big-msg"><div class="em gold intro-pop">${st.q + 1 === st.total ? '最終問題' : `第${st.q + 1}問`}</div><p>まもなく問題が出ます！</p></div>`,
   question: () => {
     const Q = st.question || {};
     const a = myAns[st.q];
@@ -122,33 +133,53 @@ const views = {
   },
   closed: () => {
     const a = myAns[st.q];
-    return `<div class="big-msg"><div class="em red">そこまで！</div>${a ? `<p>あなたの回答：<b>${CH[a.c]} ${esc(st.question?.choices?.[a.c])}</b><br>${fmtSec(a.ms)} 秒</p>` : '<p>時間切れ…（未回答）</p>'}</div>`;
+    return `<div class="big-msg"><div class="em red">そこまで！</div>${a ? `<p>あなたの回答：<b>${CH[a.c]} ${esc(st.question?.choices?.[a.c])}</b><br>${fmtSec(a.ms)} 秒</p>` : '<p>時間切れ…（未回答）</p>'}<p class="hint">正解は…</p></div>`;
   },
   reveal: () => {
     const r = st.result || {}, a = myAns[st.q];
     const right = `${CH[r.correct] || ''} ${esc(st.question?.choices?.[r.correct])}`;
+    const foot = `<p class="sub">正解者 ${r.nCorrect || 0}人 / 回答 ${r.n || 0}人</p>${r.e ? `<p class="explain-p">${esc(r.e)}</p>` : ''}`;
     if (a && a.c === r.correct) {
       const idx = (r.list || []).findIndex(x => x.pid === me.pid);
-      return `<div class="big-msg ok"><div class="mark">○</div><div class="em">正解！</div><p class="time">${fmtSec(a.ms)} 秒</p>${idx >= 0 ? `<p>正解者 ${r.nCorrect}人中 <b>${idx + 1}番目</b> の速さ</p>` : ''}</div>`;
+      return `<div class="big-msg ok"><div class="mark">○</div><div class="em">正解！</div><p class="time">${fmtSec(a.ms)} 秒</p>${idx >= 0 ? `<p>正解者の中で <b>${idx + 1}番目</b> の速さ</p>` : ''}${foot}</div>`;
     }
-    return `<div class="big-msg ng"><div class="mark">×</div><div class="em">${a ? 'ざんねん…' : '未回答'}</div><p>正解は <b>${right}</b></p></div>`;
+    return `<div class="big-msg ng"><div class="mark">×</div><div class="em">${a ? 'ざんねん…' : '未回答'}</div><p>正解は <b>${right}</b></p>${foot}</div>`;
   },
   fastest: () => {
     const list = st.result?.list || [];
     const idx = list.findIndex(x => x.pid === me.pid);
-    if (idx >= 0 && idx < 10) return `<div class="big-msg ok"><div class="em gold">早押し ${idx + 1}位！</div><p>前の画面に名前が出ています！</p></div>`;
-    return `<div class="big-msg"><div class="em">早押しランキング発表中</div><p>前の画面に注目！</p>${idx >= 0 ? `<p>あなたは正解者のうち ${idx + 1}番目でした</p>` : ''}</div>`;
+    const top = list.slice(0, 10);
+    const mine = idx >= 10 ? `<p class="mine-line">あなたは ${idx + 1}位（${fmtSec(list[idx].ms)}秒）</p>` : '';
+    return `<div class="board-p"><h2 class="p-board-title">第${st.q + 1}問 早押しランキング</h2>
+      ${top.length ? rankRows(top, me.pid, 'fast') + mine : '<div class="big-msg"><div class="em">正解者なし！</div></div>'}</div>`;
   },
   ranking: () => {
-    const p = (st.standings || []).find(x => x.pid === me.pid);
-    return `<div class="big-msg"><div class="em gold">中間発表</div>${p ? `<p class="rank-now">あなたは <b>${p.rank}</b> 位</p><p>${p.pts}問正解 ・ 合計 ${fmtSec(p.time)}秒</p>` : '<p>まだ順位がありません</p>'}</div>`;
+    const s = st.standings || [];
+    const p = s.find(x => x.pid === me.pid);
+    const top = s.slice(0, 10);
+    const mine = p && !top.includes(p) ? `<p class="mine-line">あなたは ${p.rank}位（${p.pts}問・${fmtSec(p.time)}秒）</p>` : '';
+    return `<div class="board-p"><h2 class="p-board-title">中間発表 <small>${st.q + 1}問終了</small></h2>${rankRows(top, me.pid, 'total')}${mine}</div>`;
   },
   final: () => {
-    if ((st.step || 0) < 3) return `<div class="big-msg"><div class="em gold">最終結果発表</div><p>前の画面に注目！</p></div>`;
-    const p = (st.standings || []).find(x => x.pid === me.pid);
-    return `<div class="big-msg final-me delay"><div class="em gold">最終結果</div>${p ? `<p class="rank-now">${p.rank === 1 ? '🏆 優勝！ 🏆' : `<b>${p.rank}</b> 位`}</p><p>${p.pts}問正解 ・ 合計 ${fmtSec(p.time)}秒</p>` : ''}<p>おつかれさまでした！</p></div>`;
+    const s = st.standings || [];
+    const step = st.step || 0;
+    const card = (p, place, show) => p && show ? `
+      <div class="p-podium p${place} ${p.pid === me.pid ? 'me' : ''} ${place === 1 ? 'winner' : ''}">
+        <span class="place">${p.rank}位</span><span class="pname">${esc(p.name)}</span><span class="pinfo">${p.pts}問正解・${fmtSec(p.time)}秒</span>
+      </div>` : (p ? `<div class="p-podium p${place} hidden"><span class="place">${place}位</span><span class="pname">？？？</span></div>` : '');
+    const p = s.find(x => x.pid === me.pid);
+    return `<div class="board-p"><h2 class="p-board-title">${step >= 3 ? '優勝は…' : '最終結果発表'}</h2>
+      <div class="p-podiums">${card(s[0], 1, step >= 3)}${card(s[1], 2, step >= 2)}${card(s[2], 3, step >= 1)}</div>
+      ${step >= 3 && p ? `<div class="final-me delay"><p class="rank-now">あなたは ${p.rank === 1 ? '🏆 優勝！' : `<b>${p.rank}</b> 位`}</p><p>${p.pts}問正解 ・ 合計 ${fmtSec(p.time)}秒</p><p>おつかれさまでした！</p></div>` : ''}</div>`;
   },
 };
+
+function renderChips() {
+  const box = $('#chips');
+  if (!box) return;
+  const list = Object.values(players).sort((a, b) => (a.joined || 0) - (b.joined || 0));
+  box.innerHTML = list.map(p => `<span class="chip">${esc(p.name)}</span>`).join('');
+}
 
 function render(force = false) {
   if (!me) return;
@@ -159,6 +190,7 @@ function render(force = false) {
   if (key === shownKey && !force) return;
   shownKey = key;
   app.innerHTML = header() + `<main class="p-main">${(views[ph] || views.lobby)()}</main>`;
+  if (ph === 'lobby') renderChips();
   clearInterval(barTimer);
   if (ph === 'question' && !a) {
     app.querySelectorAll('.pch').forEach(b => b.addEventListener('click', () => answer(Number(b.dataset.c))));
@@ -189,8 +221,9 @@ function answer(c) {
   if (st.phase !== 'question' || myAns[q] || leftMs() <= 0) return;
   const ms = Math.round(performance.now() - qT0);
   myAns[q] = { c, ms };
+  localStorage.setItem(ansKey(), JSON.stringify(myAns));
   if (navigator.vibrate) navigator.vibrate(30);
-  db.set(`${base()}/answers/${q}/${me.pid}`, { c, ms }).catch(() => {});
+  db.set(`${base()}/answers/${q}/${me.pid}`, { c, ms });
   render(true);
 }
 

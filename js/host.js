@@ -1,5 +1,5 @@
-// 司会画面（大きな画面に映す側）。進行・採点・ランキングはすべてここで行う。
-import { connect, isDemo } from './backend.js';
+// 司会画面（司会のスマホ＝親機）。進行・採点・ランキングはすべてここで行う。
+import { connectHost, keepAwake } from './backend.js';
 import { QUESTIONS } from './questions.js';
 import * as S from './sound.js';
 import { $, esc, fmtSec, confetti, rankPlayers, DEFAULT_TITLE } from './common.js';
@@ -11,6 +11,7 @@ let db, room;
 let st = {}, meta = {}, players = {}, scores = {};
 let answeredCount = 0, ansQ = null, unsubAns = null;
 let tickTimer = null, autoTimer = null, lastTick = -1, busy = false, shownSeq = null, prevN = null;
+let net = { server: false, phones: 0 };
 
 const base = () => `rooms/${room}`;
 const joinUrl = () => new URL(`index.html?room=${room}`, location.href).href;
@@ -23,15 +24,14 @@ async function setState(patch) {
 
 // ---------- 起動 ----------
 async function init() {
+  $('#stage').innerHTML = '<div class="panel msg"><h2>準備中…</h2></div>';
   try {
-    db = await connect();
+    await openRoom();
   } catch (e) {
-    $('#stage').innerHTML = `<div class="panel msg"><h2>つながりませんでした</h2><p>${esc(e.message)}</p><p>firebase-config.js の値を確かめてください。</p></div>`;
+    $('#stage').innerHTML = `<div class="panel msg"><h2>つながりませんでした</h2><p>${esc(e.message || e.type || e)}</p><p>電波のよい所で、ページを開き直してください。</p></div>`;
     return;
   }
-  room = localStorage.getItem(ROOM_KEY);
-  if (room && !(await db.get(`${base()}/state`))) room = null;
-  if (!room) await newRoom();
+  if (!(await db.get(`${base()}/state`))) await initRoom();
 
   db.listen(`${base()}/meta`, m => { meta = m || {}; renderHud(); if (st.phase === 'lobby') { const l = $('.logo-main'); if (l) l.textContent = meta.title || DEFAULT_TITLE; } syncTitleInput(); });
   db.listen(`${base()}/players`, p => {
@@ -46,18 +46,38 @@ async function init() {
   db.listen(`${base()}/scores`, s => { scores = s || {}; });
   db.listen(`${base()}/state`, s => { st = s || {}; render(); });
 
-  if (isDemo) $('#demo').hidden = false;
-  $('#demoOpen').href = joinUrl();
 }
 
-async function newRoom() {
-  let code;
-  for (let i = 0; i < 30; i++) {
-    code = String(Math.floor(1000 + Math.random() * 9000));
-    if (!(await db.get(`rooms/${code}/state`))) break;
+// 参加コードを決めて親機になる。前回の大会があれば続きから（読み込み直したとき）
+async function openRoom() {
+  let code = localStorage.getItem(ROOM_KEY);
+  let resumed = !!code;
+  const onStatus = s => { net = s; renderNet(); };
+  for (let attempt = 0; attempt < 10; attempt++) {
+    if (!code) { code = String(Math.floor(1000 + Math.random() * 9000)); resumed = false; }
+    try {
+      db = await connectHost(code, { onStatus });
+      room = code;
+      localStorage.setItem(ROOM_KEY, room);
+      return;
+    } catch (e) {
+      if (e?.type !== 'unavailable-id') throw e;
+      // 読み込み直した直後は、前の接続が仲介サーバーに少し残るので待ってやり直す
+      if (resumed && attempt < 5) { await new Promise(r => setTimeout(r, 3000)); continue; }
+      code = null;
+    }
   }
-  room = code;
-  localStorage.setItem(ROOM_KEY, room);
+  throw new Error('参加コードを用意できませんでした');
+}
+
+function renderNet() {
+  const e = $('#net');
+  if (!e) return;
+  e.textContent = net.server ? `📶 ${net.phones}台` : '⚠ 通信待ち';
+  e.classList.toggle('bad', !net.server);
+}
+
+async function initRoom() {
   await db.update(`rooms/${room}`, {
     meta: { title: DEFAULT_TITLE, created: Date.now() },
     state: { phase: 'lobby', seq: 1, q: 0, total: total(), duration: 10 },
@@ -223,7 +243,8 @@ function logoHtml(cls = '') {
 function renderHud() {
   const ph = st.phase || 'lobby';
   const qtxt = ph === 'lobby' || ph === 'final' ? '' : `<span class="hud-q">第${(st.q || 0) + 1}問 <small>/ 全${total()}問</small></span>`;
-  $('#hud').innerHTML = `<span class="hud-title">${esc(meta.title || DEFAULT_TITLE)}</span>${qtxt}<span class="hud-code">参加コード <b>${esc(room)}</b> ・ <span class="np">${nPlayers()}</span>人</span>`;
+  $('#hud').innerHTML = `<span class="hud-title">${esc(meta.title || DEFAULT_TITLE)}</span>${qtxt}<span class="hud-code">参加コード <b>${esc(room)}</b> ・ <span class="np">${nPlayers()}</span>人 <span id="net" class="net"></span></span>`;
+  renderNet();
 }
 
 const views = {
@@ -235,6 +256,7 @@ const views = {
           <div class="qr" id="qr"></div>
           <p class="lead">スマホで読み取ってエントリー！</p>
           <p class="url">${esc(joinUrl())}</p>
+          <button id="share" class="share" type="button">参加URLを送る（LINEなど）</button>
         </div>
         <div class="panel entries">
           <h2>エントリー <b id="nPlayers">${nPlayers()}</b> 人</h2>
@@ -397,6 +419,7 @@ $('#title').addEventListener('change', e => {
 $('#dur').addEventListener('change', e => setState({ duration: Number(e.target.value) }));
 $('#reset').addEventListener('click', async () => {
   if (!confirm('新しい大会を始めます。いまの参加者と点数はリセットされ、参加コードが変わります。よろしいですか？')) return;
+  localStorage.removeItem(`quiz-matsuri-host-db-${room}`);
   localStorage.removeItem(ROOM_KEY);
   location.reload();
 });
@@ -405,7 +428,18 @@ $('#mute').addEventListener('click', e => {
   e.target.textContent = S.isMuted() ? '🔇 音なし' : '🔊 音あり';
   if (!S.isMuted() && st.phase === 'question') S.thinkStart();
 });
+$('#stage').addEventListener('click', async e => {
+  if (e.target.id !== 'share') return;
+  const url = joinUrl();
+  const text = `「${meta.title || DEFAULT_TITLE}」に参加してね！ 参加コード ${room}`;
+  try {
+    if (navigator.share) await navigator.share({ title: meta.title || DEFAULT_TITLE, text, url });
+    else { await navigator.clipboard.writeText(`${text}
+${url}`); e.target.textContent = 'コピーしました！'; }
+  } catch {}
+});
 $('#start').addEventListener('click', () => {
+  keepAwake();
   S.unlock();
   $('#startOverlay').remove();
   if (st.phase === 'lobby') S.fanfare();
