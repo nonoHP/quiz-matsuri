@@ -570,3 +570,6 @@ body { background: var(--blue); }
 .mine-line { background: var(--blue-d); border: 2px solid #fff; border-radius: 6px; }
 .board-p, .p-rank li, .intro-pop { animation: none; }
 .host .hud { background: var(--blue-d); border-bottom: 2px solid #fff; }
+
+/* 選択肢の色は青だけ（5つとも同じ） */
+:root { --c1: #12399e; --c2: #12399e; --c3: #12399e; --c4: #12399e; --c5: #12399e; }
